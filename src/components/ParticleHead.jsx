@@ -262,6 +262,21 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
     const isDraggingRef = useRef(false)
     const lastMouseXRef = useRef(0)
     const [hoveredAgentId, setHoveredAgentId] = useState(null)
+    const [panelOpacity, setPanelOpacity] = useState(0)
+
+    // Panel Appearance Delay Logic
+    useEffect(() => {
+        let timeout
+        if (animationStage === 1) {
+            // Wait 1 second after explosion before showing panel
+            timeout = setTimeout(() => {
+                setPanelOpacity(1)
+            }, 1000)
+        } else {
+            setPanelOpacity(0)
+        }
+        return () => clearTimeout(timeout)
+    }, [animationStage])
 
     const data = useMemo(() => {
         const geo = createEarthGeometry(PARTICLE_COUNT)
@@ -366,6 +381,7 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             // Camera positioning (Zoom out and follow scroll)
             // Target Z around 9.5 to see gaps on sides (was 11)
             const targetZ = 9.5
+            camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 0.05)
             camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, 0.05)
             camera.position.y = THREE.MathUtils.lerp(camera.position.y, scrollYRef.current, 0.05)
             camera.lookAt(0, scrollYRef.current, 0)
@@ -660,7 +676,7 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                             backdropFilter: 'blur(8px)',
                             border: '1px solid rgba(255, 255, 255, 0.1)',
                             boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
-                            opacity: 1,
+                            opacity: panelOpacity,
                             transition: 'opacity 0.5s ease'
                         }}>
                             <AnimatedTitle />
