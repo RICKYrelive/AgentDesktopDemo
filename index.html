@@ -97,29 +97,29 @@
 <body>
   <div id="title">Agent Desktop</div>
   <div id="status">The Construct</div>
-  <div id="instructions">Press <kbd>SPACEBAR</kbd> to Release</div>
+  <div id="instructions">Click the head to explore</div>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
   <script>
-      // Update status text based on state
-      const statusEl = document.getElementById('status');
-      const instructionsEl = document.getElementById('instructions');
-      let isReleased = false;
+    // Update status text based on state
+    const statusEl = document.getElementById('status');
+    const instructionsEl = document.getElementById('instructions');
+    let isReleased = false;
 
-      document.addEventListener('keydown', (e) => {
-        if (e.code === 'Space') {
-          isReleased = !isReleased;
-          if (isReleased) {
-            statusEl.textContent = 'The Release';
-            statusEl.style.color = 'rgba(255, 200, 100, 0.6)';
-            instructionsEl.innerHTML = 'Press <kbd>SPACEBAR</kbd> to Reconstruct';
-          } else {
-            statusEl.textContent = 'The Construct';
-            statusEl.style.color = 'rgba(255, 255, 255, 0.4)';
-            instructionsEl.innerHTML = 'Press <kbd>SPACEBAR</kbd> to Release';
-          }
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        isReleased = !isReleased;
+        if (isReleased) {
+          statusEl.textContent = 'The Release';
+          statusEl.style.color = 'rgba(255, 200, 100, 0.6)';
+          instructionsEl.innerHTML = 'Press <kbd>SPACEBAR</kbd> to Reconstruct';
+        } else {
+          statusEl.textContent = 'The Construct';
+          statusEl.style.color = 'rgba(255, 255, 255, 0.4)';
+          instructionsEl.innerHTML = 'Press <kbd>SPACEBAR</kbd> to Release';
         }
-      });
+      }
+    });
   </script>
 </body>
 

@@ -1,11 +1,11 @@
-import { useRef, useMemo, useState } from 'react'
+import { useRef, useMemo, useState, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Text, Html } from '@react-three/drei'
 import * as THREE from 'three'
 
-const PARTICLE_COUNT = 15000  // 减少25%以提升性能
-const MAX_VISIBLE_LABELS = 5
-const LABEL_DISTANCE = 3.5
+const PARTICLE_COUNT = 7500  // 减少50%以提升性能
+const MAX_VISIBLE_LABELS = 8
+const LABEL_DISTANCE = 5.0
 
 // 生成随机 agent ID
 function generateAgentId() {
@@ -18,163 +18,95 @@ function generateAgentId() {
 }
 
 /**
- * 改进的粒子头颅 - 更真实的人脸形状
+ * 创建地球形粒子球体 - 模拟大陆和海洋分布
+ * 大陆区域粒子更密集，海洋区域更稀疏
  */
-function createHeadGeometry(count) {
+function createEarthGeometry(count) {
     const positions = new Float32Array(count * 3)
     const colors = new Float32Array(count * 3)
     const agentIds = []
 
-    for (let i = 0; i < count; i++) {
-        const rand = Math.random()
-        let x, y, z
-        let isLeftEye = false
-        let isRightEye = false
+    // 简化的大陆区域定义（基于经纬度）
+    // 返回 true 表示是陆地区域
+    function isLand(lat, lon) {
+        // 北美洲
+        if (lat > 25 && lat < 70 && lon > -130 && lon < -60) return true
+        // 南美洲
+        if (lat > -55 && lat < 15 && lon > -80 && lon < -35) return true
+        // 欧洲
+        if (lat > 35 && lat < 70 && lon > -10 && lon < 40) return true
+        // 非洲
+        if (lat > -35 && lat < 37 && lon > -20 && lon < 55) return true
+        // 亚洲
+        if (lat > 5 && lat < 75 && lon > 40 && lon < 150) return true
+        // 澳大利亚
+        if (lat > -45 && lat < -10 && lon > 110 && lon < 155) return true
+        // 格陵兰
+        if (lat > 60 && lat < 85 && lon > -60 && lon < -15) return true
+        // 南极
+        if (lat < -60) return true
 
-        // 头部形状主体 (75%)
-        if (rand < 0.75) {
-            const u = Math.random() * Math.PI * 2
-            const v = Math.acos(2 * Math.random() - 1)
+        return false
+    }
 
-            let radius = 1.0
-            const ny = Math.cos(v)
-            const nx = Math.sin(v) * Math.cos(u)
-            const nz = Math.sin(v) * Math.sin(u)
+    let i = 0
+    const radius = 1.0
 
-            if (ny > 0.6) radius *= 0.92
-            if (ny > 0.15 && ny < 0.6 && nz > 0.4) {
-                radius += 0.08 * Math.sin((ny - 0.15) / 0.45 * Math.PI)
-            }
-            if (Math.abs(nx) > 0.6 && ny > 0.1 && ny < 0.4) radius -= 0.06
-            if (Math.abs(nx) < 0.35 && ny > 0.1 && ny < 0.3 && nz > 0.5) {
-                const eyeDist = Math.sqrt(nx * nx + (ny - 0.2) * (ny - 0.2))
-                radius -= 0.12 * (1 - eyeDist / 0.35)
-            }
-            if (Math.abs(nx) < 0.12 && ny > -0.1 && ny < 0.35 && nz > 0.5) {
-                const noseHeight = (ny + 0.1) / 0.45
-                radius += 0.15 * noseHeight * Math.sin(noseHeight * Math.PI)
-            }
-            if (Math.abs(nx) < 0.08 && ny > -0.05 && ny < 0.1 && nz > 0.85) radius += 0.08
-            if (Math.abs(nx) > 0.3 && Math.abs(nx) < 0.55 && ny > -0.2 && ny < 0.15) radius += 0.05
-            if (Math.abs(nx) < 0.25 && ny < -0.15 && ny > -0.35 && nz > 0.6) {
-                const mouthWidth = Math.abs(nx) / 0.25
-                radius += 0.03 * Math.sin(mouthWidth * Math.PI)
-            }
-            if (ny < -0.35) {
-                const chinFactor = (ny + 0.35) / 0.65
-                radius *= 0.8 + 0.2 * chinFactor
-            }
-            if (Math.abs(nx) > 0.4 && ny < -0.2 && ny > -0.5) radius += 0.04
-            if (Math.abs(nx) > 0.75 && ny > -0.1 && ny < 0.3) radius += 0.1
-            if (nz < -0.3) radius += 0.12
-            if (ny < -0.6 && Math.abs(nx) < 0.4) radius *= 0.7
+    while (i < count) {
+        // 均匀分布在球面上
+        const u = Math.random() * Math.PI * 2  // 0 to 2π (经度)
+        const v = Math.acos(2 * Math.random() - 1)  // 0 to π (天顶角)
 
-            x = radius * nx
-            y = radius * ny * 1.08
-            z = radius * nz * 0.92
-        }
-        // 眼睛区域 (15%)
-        else if (rand < 0.90) {
-            const isLeft = Math.random() < 0.5
-            const cx = isLeft ? -0.28 : 0.28
-            const cy = 0.12
-            const cz = 0.82
+        // 转换为经纬度
+        const lat = 90 - (v * 180 / Math.PI)  // -90 to 90
+        const lon = (u * 180 / Math.PI) - 180  // -180 to 180
 
-            if (isLeft) {
-                const numRings = 5
-                const ringIndex = Math.floor(Math.random() * numRings)
-                const ringRadius = 0.035 + ringIndex * 0.055
-                const angle = Math.random() * Math.PI * 2
-                const offset = (Math.random() - 0.5) * 0.012
-                x = cx + Math.cos(angle) * ringRadius + offset
-                y = cy + Math.sin(angle) * ringRadius + offset
-                z = cz + ringIndex * 0.018 + Math.random() * 0.015
-                isLeftEye = true
-            } else {
-                const boltCount = 5
-                const boltIndex = Math.floor(Math.random() * boltCount)
-                const boltAngle = (boltIndex / boltCount) * Math.PI * 2
-                const t = Math.random()
-                const mainLength = 0.15
-                const jaggedness = 0.03
-                const baseX = Math.cos(boltAngle) * t * mainLength
-                const baseY = Math.sin(boltAngle) * t * mainLength * 0.6
-                const jagged = (Math.random() - 0.5) * jaggedness * (1 - t * 0.3)
-                x = cx + baseX + jagged * Math.cos(boltAngle + Math.PI / 2)
-                y = cy + baseY + jagged * Math.sin(boltAngle + Math.PI / 2)
-                z = cz + t * 0.03 + Math.random() * 0.02
-                isRightEye = true
-            }
-        }
-        // 脸部轮廓线 (10%)
-        else if (rand < 0.93) {
-            const side = Math.random() < 0.5 ? -1 : 1
-            const t = Math.random()
-            if (t < 0.35) {
-                x = side * (0.5 + Math.random() * 0.15)
-                y = 0.3 + Math.random() * 0.4
-                z = 0.4 + Math.random() * 0.15
-            } else if (t < 0.7) {
-                x = side * (0.45 + Math.random() * 0.15)
-                y = 0.1 - Math.random() * 0.55
-                z = 0.5 + Math.random() * 0.12
-            } else {
-                x = side * (0.3 + Math.random() * 0.2)
-                y = -0.45 - Math.random() * 0.2
-                z = 0.4 + Math.random() * 0.12
-            }
-        }
-        // 边缘散落粒子 (7%)
-        else {
-            const angle = Math.random() * Math.PI * 2
-            const phi = Math.acos(2 * Math.random() - 1)
-            const dist = 1.05 + Math.random() * 0.35
-            x = dist * Math.sin(phi) * Math.cos(angle)
-            y = dist * Math.cos(phi) * 1.03
-            z = dist * Math.sin(phi) * Math.sin(angle) * 0.9
+        const onLand = isLand(lat, lon)
+
+        // 陆地粒子密度更高，海洋更稀疏
+        // 海洋有 60% 概率被跳过，使陆地明显更密集
+        if (!onLand && Math.random() < 0.6) {
+            continue
         }
 
-        positions[i * 3] = x
-        positions[i * 3 + 1] = y
-        positions[i * 3 + 2] = z
+        // 计算球面坐标
+        const x = radius * Math.sin(v) * Math.cos(u)
+        const y = radius * Math.cos(v)  // y 轴向上
+        const z = radius * Math.sin(v) * Math.sin(u)
+
+        // 陆地稍微凸起一点
+        const heightOffset = onLand ? 1.02 : 1.0
+
+        positions[i * 3] = x * heightOffset
+        positions[i * 3 + 1] = y * heightOffset
+        positions[i * 3 + 2] = z * heightOffset
 
         agentIds.push(generateAgentId())
 
-        // 颜色分配
-        if (isLeftEye) {
-            const eyeDist = Math.sqrt(Math.pow(x + 0.28, 2) + Math.pow(y - 0.12, 2))
-            const redT = Math.min(eyeDist / 0.15, 1)
-            const bright = 0.8 + Math.random() * 0.2
-            colors[i * 3] = (0.9 - redT * 0.2) * bright
-            colors[i * 3 + 1] = 0.1
-            colors[i * 3 + 2] = (0.15 + redT * 0.1) * bright
-        } else if (isRightEye) {
-            const eyeDist = Math.sqrt(Math.pow(x - 0.28, 2) + Math.pow(y - 0.12, 2))
-            const blueT = Math.min(eyeDist / 0.12, 1)
-            const bright = 0.8 + Math.random() * 0.2
-            colors[i * 3] = (0.1 + blueT * 0.15) * bright
-            colors[i * 3 + 1] = (0.2 + blueT * 0.2) * bright
-            colors[i * 3 + 2] = (0.9 - blueT * 0.15) * bright
-        } else {
-            const gradientFactor = (x + 1) / 2
-            if (gradientFactor < 0.5) {
-                const t = gradientFactor * 2
-                const smoothT = t * t * (3 - 2 * t)
-                const depth = (z + 1) / 2
-                const bright = 0.6 + Math.random() * 0.4 + depth * 0.15
-                colors[i * 3] = (0.05 + smoothT * 0.25) * bright
-                colors[i * 3 + 1] = (0.1 + smoothT * 0.35) * bright
-                colors[i * 3 + 2] = (0.5 + smoothT * 0.4) * bright
+        // 颜色分配 - 高对比度，亮度降低75%
+        const brightness = 0.25  // 默认亮度系数
+        if (onLand) {
+            // 陆地：橙色/金色/黄绿色
+            const landType = Math.random()
+            if (landType < 0.5) {
+                // 橙色/金色
+                colors[i * 3] = (0.9 + Math.random() * 0.1) * brightness
+                colors[i * 3 + 1] = (0.5 + Math.random() * 0.3) * brightness
+                colors[i * 3 + 2] = (0.1 + Math.random() * 0.1) * brightness
             } else {
-                const t = (gradientFactor - 0.5) * 2
-                const smoothT = t * t * (3 - 2 * t)
-                const depth = (z + 1) / 2
-                const bright = 0.7 + Math.random() * 0.3 + depth * 0.1
-                colors[i * 3] = 1.0 * bright
-                colors[i * 3 + 1] = (0.15 + smoothT * 0.2) * bright
-                colors[i * 3 + 2] = (0.05 + smoothT * 0.15) * bright
+                // 黄绿色
+                colors[i * 3] = (0.7 + Math.random() * 0.2) * brightness
+                colors[i * 3 + 1] = (0.8 + Math.random() * 0.2) * brightness
+                colors[i * 3 + 2] = (0.2 + Math.random() * 0.1) * brightness
             }
+        } else {
+            // 海洋：深蓝色
+            colors[i * 3] = (0.0 + Math.random() * 0.1) * brightness
+            colors[i * 3 + 1] = (0.1 + Math.random() * 0.2) * brightness
+            colors[i * 3 + 2] = (0.4 + Math.random() * 0.3) * brightness
         }
+
+        i++
     }
 
     return { positions, colors, agentIds }
@@ -257,8 +189,9 @@ function createGridPositions(count) {
     return pos
 }
 
-export default function ParticleHead({ animationStage, onAnimationComplete, onThemeProgress }) {
+export default function ParticleHead({ animationStage, onAnimationComplete, onThemeProgress, onHeadClick }) {
     const meshRef = useRef()
+    const hitboxRef = useRef()  // 隐形球体用于点击检测
     const progressRef = useRef(0)  // 0=head, 1=scattered
     const cubeProgressRef = useRef(0)  // 0=scattered, 1=grid
     const finalStageProgressRef = useRef(0)  // 最终阶段进度：粒子淡出，真实背景淡入
@@ -271,11 +204,17 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
     const [backgroundOpacity, setBackgroundOpacity] = useState(0)
     const [showGridBackground, setShowGridBackground] = useState(false)
     const labelsRef = useRef([])  // 存储标签的ref和lookAt方法
+    const [isHovered, setIsHovered] = useState(false)  // 悬停状态
+    const [glowSize, setGlowSize] = useState(0.03)  // 粒子大小，用于光晕效果
 
     const data = useMemo(() => {
-        const geo = createHeadGeometry(PARTICLE_COUNT)
+        const geo = createEarthGeometry(PARTICLE_COUNT)
         const basePos = new Float32Array(geo.positions.length)
         basePos.set(geo.positions)
+
+        // 创建一个独立的显示位置数组，初始化为头颅位置
+        const displayPos = new Float32Array(geo.positions.length)
+        displayPos.set(geo.positions)
 
         return {
             positions: geo.positions,
@@ -284,15 +223,28 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             scatterPos: createScatteredPositions(PARTICLE_COUNT),
             cubePos: createCubePositions(PARTICLE_COUNT),
             gridPos: createGridPositions(PARTICLE_COUNT),
-            basePos: basePos
+            basePos: basePos,
+            displayPos: displayPos  // 用于渲染的位置数组
         }
     }, [])
+
+    // 初始化粒子位置为头颅位置，确保刷新时正确显示
+    useEffect(() => {
+        if (data.basePos) {
+            currentPos.current.set(data.basePos)
+        }
+    }, [data.basePos])
 
     // 每帧更新粒子位置
     useFrame((state, dt) => {
         if (!meshRef.current) return
 
         const currentTime = state.clock.elapsedTime
+
+        // 光晕效果：悬停时平滑增大粒子尺寸（微妙效果，保持粒子本身颜色）
+        const targetSize = isHovered && animationStage === 0 ? 0.038 : 0.03
+        const newSize = THREE.MathUtils.lerp(glowSize, targetSize, 0.1)
+        setGlowSize(newSize)
 
         // 根据animationStage控制进度
         if (animationStage === 0) {
@@ -332,13 +284,14 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             currentPos.current[idx] = targetX
             currentPos.current[idx + 1] = targetY
             currentPos.current[idx + 2] = targetZ
+
+            // 同时更新显示位置
+            data.displayPos[idx] = targetX
+            data.displayPos[idx + 1] = targetY
+            data.displayPos[idx + 2] = targetZ
         }
 
         // 更新bufferAttribute
-        const positionArray = meshRef.current.geometry.attributes.position.array
-        for (let i = 0; i < PARTICLE_COUNT * 3; i++) {
-            positionArray[i] = currentPos.current[i]
-        }
         meshRef.current.geometry.attributes.position.needsUpdate = true
         meshRef.current.rotation.y += dt * 0.008
 
@@ -451,12 +404,35 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
 
     return (
         <group>
+            {/* 隐形球体用于点击和悬停检测 - 仅在阶段0显示 */}
+            {animationStage === 0 && (
+                <mesh
+                    ref={hitboxRef}
+                    onClick={(e) => {
+                        e.stopPropagation()
+                        if (onHeadClick) onHeadClick()
+                    }}
+                    onPointerOver={(e) => {
+                        e.stopPropagation()
+                        setIsHovered(true)
+                        document.body.style.cursor = 'pointer'
+                    }}
+                    onPointerOut={(e) => {
+                        setIsHovered(false)
+                        document.body.style.cursor = 'auto'
+                    }}
+                >
+                    <sphereGeometry args={[1.2, 16, 16]} />
+                    <meshBasicMaterial transparent opacity={0} depthTest={false} depthWrite={false} />
+                </mesh>
+            )}
+
             <points ref={meshRef}>
                 <bufferGeometry>
                     <bufferAttribute
                         attach="attributes-position"
                         count={PARTICLE_COUNT}
-                        array={data.positions}
+                        array={data.displayPos}
                         itemSize={3}
                     />
                     <bufferAttribute
@@ -467,7 +443,7 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                     />
                 </bufferGeometry>
                 <pointsMaterial
-                    size={0.03}
+                    size={glowSize}
                     vertexColors
                     transparent
                     opacity={particleOpacity}
@@ -535,24 +511,90 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                 </group>
             )}
 
-            {visibleLabels.map((label, idx) => (
-                <group
-                    key={`${label.id}-${idx}`}
-                    position={label.position}
-                    quaternion={label.quaternion}
-                >
-                    <Text
-                        fontSize={0.08}
-                        color="white"
-                        anchorX="center"
-                        anchorY="top"
-                        outlineWidth={0.01}
-                        outlineColor="#000000"
-                    >
-                        {label.id}
-                    </Text>
-                </group>
-            ))}
+            {visibleLabels.map((label, idx) => {
+                // 计算折线的中点（偏移位置）
+                const px = label.position[0]
+                const py = label.position[1]
+                const pz = label.position[2]
+
+                // 折线设计：第一段沿法线延伸，第二段水平外推
+                // 计算球体法线（从原点指向粒子的方向）
+                const sphereLen = Math.sqrt(px * px + py * py + pz * pz) || 1
+                const nx = px / sphereLen
+                const ny = py / sphereLen
+                const nz = pz / sphereLen
+
+                // 第一段：沿法线方向延伸
+                const firstSegmentLen = 0.3
+                const midX = px + nx * firstSegmentLen
+                const midY = py + ny * firstSegmentLen
+                const midZ = pz + nz * firstSegmentLen
+
+                // 第二段：水平向外移动（保持 Y 轴不变）
+                const horizLen = Math.sqrt(nx * nx + nz * nz) || 1
+                const hx = nx / horizLen
+                const hz = nz / horizLen
+                const secondSegmentLen = 0.4
+                const endX = midX + hx * secondSegmentLen
+                const endY = midY
+                const endZ = midZ + hz * secondSegmentLen
+
+                // 标签位置：直接与折线末端重合
+                const labelX = endX
+                const labelY = endY
+                const labelZ = endZ
+
+                return (
+                    <group key={`${label.id}-${idx}`}>
+                        {/* 两段折线 */}
+                        <line>
+                            <bufferGeometry>
+                                <bufferAttribute
+                                    attach="attributes-position"
+                                    count={3}
+                                    array={new Float32Array([
+                                        px, py, pz,       // 粒子位置
+                                        midX, midY, midZ, // 拐点（垂直段末端）
+                                        endX, endY, endZ  // 折线末端（水平段末端）
+                                    ])}
+                                    itemSize={3}
+                                />
+                            </bufferGeometry>
+                            <lineBasicMaterial color="#f5ebdc" opacity={0.5} transparent />
+                        </line>
+
+                        {/* 标签名片 - 居中对齐 */}
+                        <group position={[labelX, labelY, labelZ]} quaternion={label.quaternion}>
+                            <Html
+                                center
+                                distanceFactor={5}
+                                style={{
+                                    pointerEvents: 'none',
+                                }}
+                            >
+                                <div style={{
+                                    background: 'rgba(245, 235, 220, 0.2)',
+                                    padding: '4px 8px',
+                                    borderRadius: '3px',
+                                    fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
+                                    fontWeight: '300',
+                                    fontSize: '11px',
+                                    color: '#fff',
+                                    letterSpacing: '0.5px',
+                                    whiteSpace: 'nowrap',
+                                    textTransform: 'uppercase',
+                                    transform: 'scale(0.8)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}>
+                                    {label.id}
+                                </div>
+                            </Html>
+                        </group>
+                    </group>
+                )
+            })}
         </group>
     )
 }

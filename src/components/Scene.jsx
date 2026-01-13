@@ -4,7 +4,7 @@ import { Stars, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import ParticleHead from './ParticleHead'
 
-export default function Scene({ animationStage, onAnimationComplete, onThemeProgress }) {
+export default function Scene({ animationStage, onAnimationComplete, onThemeProgress, onHeadClick }) {
     const controlsRef = useRef()
     const [themeProgress, setThemeProgress] = useState(0)  // 0=dark, 1=light
     const [animationComplete, setAnimationComplete] = useState(false)
@@ -72,6 +72,7 @@ export default function Scene({ animationStage, onAnimationComplete, onThemeProg
                 animationStage={animationStage}
                 onAnimationComplete={handleAnimationComplete}
                 onThemeProgress={handleThemeProgress}
+                onHeadClick={onHeadClick}
             />
 
             {/* 光照 */}

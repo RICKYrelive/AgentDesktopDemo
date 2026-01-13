@@ -1,4 +1,4 @@
-import { Suspense, useState, useEffect } from 'react'
+import { Suspense, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import Scene from './components/Scene'
 
@@ -15,35 +15,28 @@ function App() {
         if (instructionsEl) instructionsEl.innerHTML = 'Animation Complete'
     }
 
-    useEffect(() => {
-        const handleKeyDown = (e) => {
-            if (e.code === 'Space') {
-                e.preventDefault()
-                // 动画完成后不再响应空格键
-                if (animationComplete) return
+    // 点击头颅触发动画阶段切换
+    const handleHeadClick = () => {
+        if (animationComplete) return
 
-                setAnimationStage(prev => {
-                    const nextStage = prev + 1
-                    const statusEl = document.getElementById('status')
-                    const instructionsEl = document.getElementById('instructions')
+        setAnimationStage(prev => {
+            const nextStage = prev + 1
+            const statusEl = document.getElementById('status')
+            const instructionsEl = document.getElementById('instructions')
 
-                    if (prev === 0) {
-                        // 头颅 → 散落
-                        if (statusEl) statusEl.textContent = 'The Release'
-                        if (instructionsEl) instructionsEl.innerHTML = 'Press <kbd>SPACEBAR</kbd> to Form Cube'
-                    } else if (prev === 1) {
-                        // 散落 → 立方体
-                        if (statusEl) statusEl.textContent = 'The Construct'
-                        if (instructionsEl) instructionsEl.innerHTML = 'Forming Grid...'
-                    }
-
-                    return nextStage
-                })
+            if (prev === 0) {
+                // 头颅 → 散落
+                if (statusEl) statusEl.textContent = 'The Release'
+                if (instructionsEl) instructionsEl.innerHTML = 'Forming Grid...'
+            } else if (prev === 1) {
+                // 散落 → 网格
+                if (statusEl) statusEl.textContent = 'The Construct'
+                if (instructionsEl) instructionsEl.innerHTML = 'Forming Grid...'
             }
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [animationComplete])
+
+            return nextStage
+        })
+    }
 
     const handleThemeProgress = (progress) => {
         const titleEl = document.getElementById('title')
@@ -69,6 +62,7 @@ function App() {
                     animationStage={animationStage}
                     onAnimationComplete={handleAnimationComplete}
                     onThemeProgress={handleThemeProgress}
+                    onHeadClick={handleHeadClick}
                 />
             </Suspense>
         </Canvas>
