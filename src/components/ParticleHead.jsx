@@ -546,22 +546,24 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
 
                 return (
                     <group key={`${label.id}-${idx}`}>
-                        {/* 两段折线 */}
-                        <line>
-                            <bufferGeometry>
-                                <bufferAttribute
-                                    attach="attributes-position"
-                                    count={3}
-                                    array={new Float32Array([
-                                        px, py, pz,       // 粒子位置
-                                        midX, midY, midZ, // 拐点（垂直段末端）
-                                        endX, endY, endZ  // 折线末端（水平段末端）
-                                    ])}
-                                    itemSize={3}
-                                />
-                            </bufferGeometry>
-                            <lineBasicMaterial color="#f5ebdc" opacity={0.5} transparent />
-                        </line>
+                        {/* 仅在阶段 0 显示两段折线 */}
+                        {animationStage === 0 && (
+                            <line>
+                                <bufferGeometry>
+                                    <bufferAttribute
+                                        attach="attributes-position"
+                                        count={3}
+                                        array={new Float32Array([
+                                            px, py, pz,       // 粒子位置
+                                            midX, midY, midZ, // 拐点（垂直段末端）
+                                            endX, endY, endZ  // 折线末端（水平段末端）
+                                        ])}
+                                        itemSize={3}
+                                    />
+                                </bufferGeometry>
+                                <lineBasicMaterial color="#f5ebdc" opacity={0.5} transparent />
+                            </line>
+                        )}
 
                         {/* 标签名片 - 居中对齐 */}
                         <group position={[labelX, labelY, labelZ]} quaternion={label.quaternion}>
