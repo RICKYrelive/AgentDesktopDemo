@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Text, Html } from '@react-three/drei'
 import * as THREE from 'three'
 
+import { MOCK_AGENTS } from '../constants/mockAgents'
+
 const PARTICLE_COUNT = 7500  // 减少50%以提升性能
 const MAX_VISIBLE_LABELS = 8
 const LABEL_DISTANCE = 5.0
@@ -189,6 +191,50 @@ function createGridPositions(count) {
     return pos
 }
 
+function AnimatedTitle() {
+    const text = "Choose Your Desktop"
+    const [activeIndex, setActiveIndex] = useState(0)
+
+    useEffect(() => {
+        let timeout
+        if (activeIndex < text.length) {
+            // Normal highlighting speed (fast)
+            timeout = setTimeout(() => {
+                setActiveIndex((prev) => prev + 1)
+            }, 50)
+        } else {
+            // Reached end, pause before restarting
+            timeout = setTimeout(() => {
+                setActiveIndex(0)
+            }, 2000)
+        }
+        return () => clearTimeout(timeout)
+    }, [activeIndex, text.length])
+
+    return (
+        <h2 style={{
+            margin: 0,
+            color: '#fff',
+            fontSize: '2.5rem',
+            fontWeight: '700',
+            textTransform: 'uppercase',
+            letterSpacing: '2px',
+            textShadow: '0 2px 10px rgba(0,0,0,0.5)',
+            fontFamily: "'Segoe UI', sans-serif"
+        }}>
+            {text.split('').map((char, index) => (
+                <span key={index} style={{
+                    color: index === activeIndex ? '#00FFFF' : '#fff',
+                    textShadow: index === activeIndex ? '0 0 15px #00FFFF, 0 0 30px #00FFFF' : '0 2px 10px rgba(0,0,0,0.5)',
+                    transition: 'color 0.1s ease, text-shadow 0.1s ease',
+                }}>
+                    {char}
+                </span>
+            ))}
+        </h2>
+    )
+}
+
 export default function ParticleHead({ animationStage, onAnimationComplete, onThemeProgress, onHeadClick }) {
     const meshRef = useRef()
     const hitboxRef = useRef()  // 隐形球体用于点击检测
@@ -198,7 +244,7 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
     const cameraProgressRef = useRef(0)  // 相机移动进度
     const gridCompleteTimeRef = useRef(null)  // 网格完成的时间戳
     const currentPos = useRef(new Float32Array(PARTICLE_COUNT * 3))
-    const { camera } = useThree()
+    const { camera, gl } = useThree()
     const [visibleLabels, setVisibleLabels] = useState([])
     const [particleOpacity, setParticleOpacity] = useState(0.95)
     const [backgroundOpacity, setBackgroundOpacity] = useState(0)
@@ -206,6 +252,16 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
     const labelsRef = useRef([])  // 存储标签的ref和lookAt方法
     const [isHovered, setIsHovered] = useState(false)  // 悬停状态
     const [glowSize, setGlowSize] = useState(0.03)  // 粒子大小，用于光晕效果
+
+    // Interaction State
+    const scrollYRef = useRef(0)
+    const targetScrollYRef = useRef(0)
+    const rotationYRef = useRef(0)
+    const targetRotationYRef = useRef(0)
+    const panelGroupRef = useRef()
+    const isDraggingRef = useRef(false)
+    const lastMouseXRef = useRef(0)
+    const [hoveredAgentId, setHoveredAgentId] = useState(null)
 
     const data = useMemo(() => {
         const geo = createEarthGeometry(PARTICLE_COUNT)
@@ -235,6 +291,49 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
         }
     }, [data.basePos])
 
+    // Stage 1 Interaction Events
+    useEffect(() => {
+        const canvas = gl.domElement
+
+        const handleWheel = (e) => {
+            if (animationStage !== 1) return
+            e.preventDefault()
+            targetScrollYRef.current += e.deltaY * 0.002
+            targetScrollYRef.current = THREE.MathUtils.clamp(targetScrollYRef.current, -3, 3)
+        }
+
+        const handlePointerDown = (e) => {
+            if (animationStage !== 1) return
+            isDraggingRef.current = true
+            lastMouseXRef.current = e.clientX
+        }
+
+        const handlePointerMove = (e) => {
+            if (!isDraggingRef.current || animationStage !== 1) return
+            const deltaX = e.clientX - lastMouseXRef.current
+            lastMouseXRef.current = e.clientX
+
+            targetRotationYRef.current += deltaX * 0.005
+            targetRotationYRef.current = THREE.MathUtils.clamp(targetRotationYRef.current, -0.3, 0.3)
+        }
+
+        const handlePointerUp = () => {
+            isDraggingRef.current = false
+        }
+
+        canvas.addEventListener('wheel', handleWheel, { passive: false })
+        canvas.addEventListener('pointerdown', handlePointerDown)
+        window.addEventListener('pointermove', handlePointerMove)
+        window.addEventListener('pointerup', handlePointerUp)
+
+        return () => {
+            canvas.removeEventListener('wheel', handleWheel)
+            canvas.removeEventListener('pointerdown', handlePointerDown)
+            window.removeEventListener('pointermove', handlePointerMove)
+            window.removeEventListener('pointerup', handlePointerUp)
+        }
+    }, [gl, animationStage])
+
     // 每帧更新粒子位置
     useFrame((state, dt) => {
         if (!meshRef.current) return
@@ -253,6 +352,23 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
         } else if (animationStage === 1) {
             // 头颅 -> 散落
             progressRef.current = THREE.MathUtils.lerp(progressRef.current, 1, 0.02)
+
+            // Interaction Logic for Stage 1
+            // Smooth scroll
+            scrollYRef.current = THREE.MathUtils.lerp(scrollYRef.current, targetScrollYRef.current, 0.1)
+
+            // Smooth rotation
+            rotationYRef.current = THREE.MathUtils.lerp(rotationYRef.current, targetRotationYRef.current, 0.1)
+            if (panelGroupRef.current) {
+                panelGroupRef.current.rotation.y = rotationYRef.current
+            }
+
+            // Camera positioning (Zoom out and follow scroll)
+            // Target Z around 9.5 to see gaps on sides (was 11)
+            const targetZ = 9.5
+            camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, 0.05)
+            camera.position.y = THREE.MathUtils.lerp(camera.position.y, scrollYRef.current, 0.05)
+            camera.lookAt(0, scrollYRef.current, 0)
         } else if (animationStage >= 2) {
             // 散落 -> 立方体 -> 网格（加快网格形成速度）
             progressRef.current = THREE.MathUtils.lerp(progressRef.current, 1, 0.02)
@@ -367,12 +483,14 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             meshRef.current.rotation.z += dt * 1
         }
 
-        // 计算可见标签（最后一个阶段不显示）
+        // 计算可见标签
         const labels = []
-        // 在网格形成阶段（animationStage >= 2）不显示标签
+
         if (animationStage < 2) {
+            // Stage 0: Earth View
             const cp = camera.position
 
+            // 使用 data.agentIds 生成临时标签，尽量复用 MOCK_AGENTS 的信息（如果数量足够）
             for (let i = 0; i < PARTICLE_COUNT && labels.length < MAX_VISIBLE_LABELS; i++) {
                 const idx = i * 3
                 const x = currentPos.current[idx]
@@ -391,10 +509,17 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                     dummy.updateMatrix()
                     dummy.getWorldQuaternion(quaternion)
 
+                    // 尝试从 Mock Agents 中获取名字，如果索引匹配
+                    // 为了演示效果，可以在这里随机取 Mock Agents 的名字，或者就用 ID
+                    // 这里简单处理：如果有对应索引的 Mock Agent，显示它的名字
+                    const mockAgent = MOCK_AGENTS[i % MOCK_AGENTS.length]
+
                     labels.push({
                         id: data.agentIds[i],
+                        name: mockAgent ? mockAgent.name : data.agentIds[i], // 在 Stage 0 显示名字
                         position: [x, y - 0.12, z],
-                        quaternion: [quaternion.x, quaternion.y, quaternion.z, quaternion.w]
+                        quaternion: [quaternion.x, quaternion.y, quaternion.z, quaternion.w],
+                        visible: true
                     })
                 }
             }
@@ -511,92 +636,173 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                 </group>
             )}
 
-            {visibleLabels.map((label, idx) => {
-                // 计算折线的中点（偏移位置）
-                const px = label.position[0]
-                const py = label.position[1]
-                const pz = label.position[2]
+            {/* Stage 1: Unified Grid Panel */}
+            {animationStage === 1 && (
+                <group position={[0, 0, 0]} ref={panelGroupRef}>
+                    <Html
+                        center
+                        transform
+                        distanceFactor={4}
+                        style={{
+                            width: '85vw',
+                            maxWidth: '1200px', // Optional: limit max width on huge screens
+                            pointerEvents: 'auto', // Enable pointer events for card interaction
+                        }}
+                    >
+                        <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: '20px',
+                            background: 'rgba(10, 10, 15, 0.6)',
+                            padding: '32px',
+                            borderRadius: '16px',
+                            backdropFilter: 'blur(8px)',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
+                            opacity: 1,
+                            transition: 'opacity 0.5s ease'
+                        }}>
+                            <AnimatedTitle />
 
-                // 折线设计：第一段沿法线延伸，第二段水平外推
-                // 计算球体法线（从原点指向粒子的方向）
-                const sphereLen = Math.sqrt(px * px + py * py + pz * pz) || 1
-                const nx = px / sphereLen
-                const ny = py / sphereLen
-                const nz = pz / sphereLen
+                            <div style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(4, 1fr)',
+                                gap: '16px',
+                                width: '100%'
+                            }}>
+                                {MOCK_AGENTS.map((agent) => (
+                                    <div
+                                        key={agent.id}
+                                        onPointerEnter={() => setHoveredAgentId(agent.id)}
+                                        onPointerLeave={() => setHoveredAgentId(null)}
+                                        style={{
+                                            background: 'rgba(30, 30, 35, 0.8)',
+                                            padding: '16px',
+                                            borderRadius: '8px',
+                                            fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
+                                            color: '#fff',
+                                            border: hoveredAgentId === agent.id
+                                                ? '1px solid rgba(0, 255, 255, 0.5)'
+                                                : (agent.id === 'new-desktop' ? '1px dashed rgba(255,255,255,0.3)' : '1px solid rgba(255,255,255,0.05)'),
+                                            boxShadow: hoveredAgentId === agent.id
+                                                ? '0 0 15px rgba(0, 255, 255, 0.3)'
+                                                : 'none',
+                                            transform: hoveredAgentId === agent.id ? 'scale(1.02)' : 'scale(1)',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '8px',
+                                            minHeight: '120px',
+                                            position: 'relative',
+                                            transition: 'all 0.2s ease-out',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
+                                            <div style={{ fontSize: '24px' }}>{agent.avatar}</div>
+                                            <div style={{ fontSize: '15px', fontWeight: '600' }}>{agent.name}</div>
+                                        </div>
 
-                // 第一段：沿法线方向延伸
-                const firstSegmentLen = 0.3
-                const midX = px + nx * firstSegmentLen
-                const midY = py + ny * firstSegmentLen
-                const midZ = pz + nz * firstSegmentLen
+                                        {agent.description && (
+                                            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.6)', lineHeight: '1.4', flex: 1 }}>
+                                                {agent.description}
+                                            </div>
+                                        )}
 
-                // 第二段：水平向外移动（保持 Y 轴不变）
-                const horizLen = Math.sqrt(nx * nx + nz * nz) || 1
-                const hx = nx / horizLen
-                const hz = nz / horizLen
-                const secondSegmentLen = 0.4
-                const endX = midX + hx * secondSegmentLen
-                const endY = midY
-                const endZ = midZ + hz * secondSegmentLen
+                                        {agent.time && (
+                                            <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)', marginTop: '4px', textAlign: 'right' }}>
+                                                Updated {agent.time}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </Html>
+                </group>
+            )}
 
-                // 标签位置：直接与折线末端重合
-                const labelX = endX
-                const labelY = endY
-                const labelZ = endZ
 
-                return (
-                    <group key={`${label.id}-${idx}`}>
-                        {/* 仅在阶段 0 显示两段折线 */}
-                        {animationStage === 0 && (
-                            <line>
-                                <bufferGeometry>
-                                    <bufferAttribute
-                                        attach="attributes-position"
-                                        count={3}
-                                        array={new Float32Array([
-                                            px, py, pz,       // 粒子位置
-                                            midX, midY, midZ, // 拐点（垂直段末端）
-                                            endX, endY, endZ  // 折线末端（水平段末端）
-                                        ])}
-                                        itemSize={3}
-                                    />
-                                </bufferGeometry>
-                                <lineBasicMaterial color="#f5ebdc" opacity={0.5} transparent />
-                            </line>
-                        )}
 
-                        {/* 标签名片 - 居中对齐 */}
-                        <group position={[labelX, labelY, labelZ]} quaternion={label.quaternion}>
-                            <Html
-                                center
-                                distanceFactor={5}
-                                style={{
-                                    pointerEvents: 'none',
-                                }}
-                            >
-                                <div style={{
-                                    background: 'rgba(245, 235, 220, 0.2)',
-                                    padding: '4px 8px',
-                                    borderRadius: '3px',
-                                    fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
-                                    fontWeight: '300',
-                                    fontSize: '11px',
-                                    color: '#fff',
-                                    letterSpacing: '0.5px',
-                                    whiteSpace: 'nowrap',
-                                    textTransform: 'uppercase',
-                                    transform: 'scale(0.8)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                }}>
-                                    {label.id}
-                                </div>
-                            </Html>
+            {/* Stage 0: Individual Floating Labels */}
+            {
+                visibleLabels.map((label, idx) => {
+                    // 如果在 Stage 1，这里的 visibleLabels 应该是空的（下文 useFrame 逻辑控制）
+                    // 仅在 Stage 0 显示这些独立标签
+                    if (animationStage >= 1) return null
+
+                    // 计算折线的中点（偏移位置）
+                    const px = label.position[0]
+                    const py = label.position[1]
+                    const pz = label.position[2]
+                    // 折线中点向外偏移
+                    const midX = px + (px > 0 ? 0.15 : -0.15)
+                    const midY = py + 0.1
+                    const midZ = pz
+                    // 标签位置向外偏移更多
+                    const labelX = midX + (px > 0 ? 0.15 : -0.15)
+                    const labelY = midY + 0.08
+                    const labelZ = midZ
+
+                    // 水平延伸的终点 (与标签中心对齐)
+                    const endX = labelX
+                    const endY = labelY
+                    const endZ = labelZ
+
+                    return (
+                        <group key={`${label.id}-${idx}`}>
+                            {/* 仅在阶段 0 显示两段折线 */}
+                            {animationStage === 0 && (
+                                <line>
+                                    <bufferGeometry>
+                                        <bufferAttribute
+                                            attach="attributes-position"
+                                            count={3}
+                                            array={new Float32Array([
+                                                px, py, pz,       // 粒子位置
+                                                midX, midY, midZ, // 拐点（垂直段末端）
+                                                endX, endY, endZ  // 折线末端（水平段末端）
+                                            ])}
+                                            itemSize={3}
+                                        />
+                                    </bufferGeometry>
+                                    <lineBasicMaterial color="#f5ebdc" opacity={0.5} transparent />
+                                </line>
+                            )}
+
+                            {/* 标签名片 - 居中对齐 */}
+                            <group position={[labelX, labelY, labelZ]} quaternion={label.quaternion}>
+                                <Html
+                                    center
+                                    distanceFactor={5}
+                                    style={{
+                                        pointerEvents: 'none',
+                                    }}
+                                >
+                                    <div style={{
+                                        background: 'rgba(245, 235, 220, 0.2)',
+                                        padding: '4px 8px',
+                                        borderRadius: '3px',
+                                        fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
+                                        fontWeight: '300',
+                                        fontSize: '11px',
+                                        color: '#fff',
+                                        letterSpacing: '0.5px',
+                                        whiteSpace: 'nowrap',
+                                        textTransform: 'uppercase',
+                                        transform: 'scale(0.8)',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                    }}>
+                                        {label.name || label.id}
+                                    </div>
+                                </Html>
+                            </group>
                         </group>
-                    </group>
-                )
-            })}
+                    )
+                })
+            }
         </group>
     )
 }

@@ -29,7 +29,7 @@ export default function Scene({ animationStage, onAnimationComplete, onThemeProg
                 controlsRef.current.enabled = true
             } else if (animationStage === 1) {
                 controlsRef.current.autoRotate = false
-                controlsRef.current.enabled = true
+                controlsRef.current.enabled = false
             } else if (animationStage >= 2) {
                 controlsRef.current.autoRotate = false
                 // 动画完成后启用拖动交互
