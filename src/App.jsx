@@ -45,10 +45,31 @@ function App() {
         return () => window.removeEventListener('keydown', handleKeyDown)
     }, [animationComplete])
 
+    const handleThemeProgress = (progress) => {
+        const titleEl = document.getElementById('title')
+        const statusEl = document.getElementById('status')
+        const instructionsEl = document.getElementById('instructions')
+
+        if (progress > 0.5) {
+            // 切换到亮色主题
+            if (titleEl) titleEl.classList.add('light-theme')
+            if (statusEl) {
+                statusEl.style.color = 'rgba(0, 0, 0, 0.6)'
+            }
+            if (instructionsEl) {
+                instructionsEl.style.color = 'rgba(0, 0, 0, 0.5)'
+            }
+        }
+    }
+
     return (
         <Canvas camera={{ position: [0, 0, 3.5], fov: 60 }} dpr={[1, 2]}>
             <Suspense fallback={null}>
-                <Scene animationStage={animationStage} onAnimationComplete={handleAnimationComplete} />
+                <Scene
+                    animationStage={animationStage}
+                    onAnimationComplete={handleAnimationComplete}
+                    onThemeProgress={handleThemeProgress}
+                />
             </Suspense>
         </Canvas>
     )

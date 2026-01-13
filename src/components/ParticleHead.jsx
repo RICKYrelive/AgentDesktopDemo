@@ -257,7 +257,7 @@ function createGridPositions(count) {
     return pos
 }
 
-export default function ParticleHead({ animationStage, onAnimationComplete }) {
+export default function ParticleHead({ animationStage, onAnimationComplete, onThemeProgress }) {
     const meshRef = useRef()
     const progressRef = useRef(0)  // 0=head, 1=scattered
     const cubeProgressRef = useRef(0)  // 0=scattered, 1=grid
@@ -391,6 +391,11 @@ export default function ParticleHead({ animationStage, onAnimationComplete }) {
                 const bgOpacity = Math.min(finalStageProgressRef.current * 1.2, 1.0)
                 setBackgroundOpacity(bgOpacity)
 
+                // 通知父组件主题进度（用于背景颜色过渡）
+                if (onThemeProgress) {
+                    onThemeProgress(finalStageProgressRef.current)
+                }
+
                 // 停止粒子旋转，让网格保持静止
                 meshRef.current.rotation.x = THREE.MathUtils.lerp(meshRef.current.rotation.x, 0, 0.05)
                 meshRef.current.rotation.y = THREE.MathUtils.lerp(meshRef.current.rotation.y, 0, 0.05)
@@ -508,10 +513,10 @@ export default function ParticleHead({ animationStage, onAnimationComplete }) {
                                 array={(() => {
                                     const colors = new Float32Array(40000 * 3)
                                     for (let i = 0; i < 40000; i++) {
-                                        // 更亮的蓝绿色调
-                                        colors[i * 3] = 0.4
-                                        colors[i * 3 + 1] = 0.85
-                                        colors[i * 3 + 2] = 1.0
+                                        // 黑色点阵（适应白色背景）
+                                        colors[i * 3] = 0.0
+                                        colors[i * 3 + 1] = 0.0
+                                        colors[i * 3 + 2] = 0.0
                                     }
                                     return colors
                                 })()}
@@ -524,7 +529,6 @@ export default function ParticleHead({ animationStage, onAnimationComplete }) {
                             transparent
                             opacity={backgroundOpacity}
                             sizeAttenuation={true}
-                            blending={THREE.AdditiveBlending}
                             depthWrite={false}
                         />
                     </points>
