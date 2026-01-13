@@ -83,13 +83,3 @@ The system SHALL display a semi-transparent background box behind the title text
 - **AND** the background transition is smooth and synchronized with the scene background
 
 ---
-
-## MODIFIED Requirements
-
-### Requirement: Dynamic Camera Behavior *(extends agent-visualization)*
-The system SHALL provide different camera behaviors based on the current state, **including interactive controls for the final grid view**.
-
-#### Scenario: Interactive camera (final grid) *(NEW)*
-- **WHEN** in final grid state (stage 2 complete)
-- **THEN** OrbitControls are enabled for user drag interaction
-- **AND** camera can be panned to explore different areas of the grid

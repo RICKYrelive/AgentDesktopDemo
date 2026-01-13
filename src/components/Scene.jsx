@@ -78,11 +78,12 @@ export default function Scene({ animationStage, onAnimationComplete, onThemeProg
             <ambientLight intensity={0.5} />
             <pointLight position={[10, 10, 10]} />
 
-            {/* 轨道控制 - 支持拖动 */}
+            {/* 轨道控制 - 最终阶段只支持2D平移拖动 */}
             <OrbitControls
                 ref={controlsRef}
-                enableZoom={true}
+                enableZoom={animationComplete}
                 enablePan={animationComplete}
+                enableRotate={!animationComplete}
                 minDistance={2}
                 maxDistance={20}
             />
