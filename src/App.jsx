@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useState, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
 import Scene from './components/Scene'
 
@@ -15,6 +15,18 @@ function App() {
         if (instructionsEl) instructionsEl.innerHTML = 'Animation Complete'
     }
 
+    // 处理键盘事件
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault()
+                handleHeadClick()
+            }
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [animationComplete]) // 依赖 animationComplete 确保完成后不再触发
+
     // 点击头颅触发动画阶段切换
     const handleHeadClick = () => {
         if (animationComplete) return
@@ -27,7 +39,7 @@ function App() {
             if (prev === 0) {
                 // 头颅 → 散落
                 if (statusEl) statusEl.textContent = 'The Release'
-                if (instructionsEl) instructionsEl.innerHTML = 'Forming Grid...'
+                if (instructionsEl) instructionsEl.innerHTML = 'Press <kbd>SPACE</kbd> or Click to continue'
             } else if (prev === 1) {
                 // 散落 → 网格
                 if (statusEl) statusEl.textContent = 'The Construct'

@@ -404,8 +404,8 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
 
     return (
         <group>
-            {/* 隐形球体用于点击和悬停检测 - 仅在阶段0显示 */}
-            {animationStage === 0 && (
+            {/* 隐形球体用于点击和悬停检测 - 在阶段0和1显示 */}
+            {animationStage < 2 && (
                 <mesh
                     ref={hitboxRef}
                     onClick={(e) => {
