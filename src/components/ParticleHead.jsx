@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Text, Html } from '@react-three/drei'
 import * as THREE from 'three'
 
-const PARTICLE_COUNT = 20000
+const PARTICLE_COUNT = 15000  // 减少25%以提升性能
 const MAX_VISIBLE_LABELS = 5
 const LABEL_DISTANCE = 3.5
 
@@ -485,8 +485,8 @@ export default function ParticleHead({ animationStage, onAnimationComplete }) {
                                     const positions = new Float32Array(40000 * 3)
                                     const gridSizeX = 200
                                     const gridSizeY = 200
-                                    const spacingX = 0.12
-                                    const spacingY = 0.12
+                                    const spacingX = 0.18  // 增大间距让点阵更稀疏
+                                    const spacingY = 0.18
                                     const halfSizeX = (gridSizeX * spacingX) / 2
                                     const halfSizeY = (gridSizeY * spacingY) / 2
                                     let idx = 0
