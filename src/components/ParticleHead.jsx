@@ -191,49 +191,7 @@ function createGridPositions(count) {
     return pos
 }
 
-function AnimatedTitle() {
-    const text = "Choose Your Desktop"
-    const [activeIndex, setActiveIndex] = useState(0)
-
-    useEffect(() => {
-        let timeout
-        if (activeIndex < text.length) {
-            // Normal highlighting speed (fast)
-            timeout = setTimeout(() => {
-                setActiveIndex((prev) => prev + 1)
-            }, 50)
-        } else {
-            // Reached end, pause before restarting
-            timeout = setTimeout(() => {
-                setActiveIndex(0)
-            }, 2000)
-        }
-        return () => clearTimeout(timeout)
-    }, [activeIndex, text.length])
-
-    return (
-        <h2 style={{
-            margin: 0,
-            color: '#fff',
-            fontSize: '2.5rem',
-            fontWeight: '700',
-            textTransform: 'uppercase',
-            letterSpacing: '2px',
-            textShadow: '0 2px 10px rgba(0,0,0,0.5)',
-            fontFamily: "'Segoe UI', sans-serif"
-        }}>
-            {text.split('').map((char, index) => (
-                <span key={index} style={{
-                    color: index === activeIndex ? '#00FFFF' : '#fff',
-                    textShadow: index === activeIndex ? '0 0 15px #00FFFF, 0 0 30px #00FFFF' : '0 2px 10px rgba(0,0,0,0.5)',
-                    transition: 'color 0.1s ease, text-shadow 0.1s ease',
-                }}>
-                    {char}
-                </span>
-            ))}
-        </h2>
-    )
-}
+import ShinyText from './ShinyText'
 
 export default function ParticleHead({ animationStage, onAnimationComplete, onThemeProgress, onHeadClick }) {
     const meshRef = useRef()
@@ -332,6 +290,8 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             targetRotationYRef.current = THREE.MathUtils.clamp(targetRotationYRef.current, -0.3, 0.3)
         }
 
+
+
         const handlePointerUp = () => {
             isDraggingRef.current = false
         }
@@ -373,6 +333,9 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             scrollYRef.current = THREE.MathUtils.lerp(scrollYRef.current, targetScrollYRef.current, 0.1)
 
             // Smooth rotation
+            if (!isDraggingRef.current) {
+                targetRotationYRef.current = THREE.MathUtils.lerp(targetRotationYRef.current, 0, 0.02)
+            }
             rotationYRef.current = THREE.MathUtils.lerp(rotationYRef.current, targetRotationYRef.current, 0.1)
             if (panelGroupRef.current) {
                 panelGroupRef.current.rotation.y = rotationYRef.current
@@ -386,9 +349,10 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             camera.position.y = THREE.MathUtils.lerp(camera.position.y, scrollYRef.current, 0.05)
             camera.lookAt(0, scrollYRef.current, 0)
         } else if (animationStage >= 2) {
-            // 散落 -> 立方体 -> 网格（加快网格形成速度）
-            progressRef.current = THREE.MathUtils.lerp(progressRef.current, 1, 0.02)
-            cubeProgressRef.current = THREE.MathUtils.lerp(cubeProgressRef.current, 1, 0.02)
+            // 散落 -> 立方体 -> 网格（极大加快前半段速度，节省约1秒）
+            const currentFastLerp = (cubeProgressRef.current < 0.5) ? 0.12 : 0.03
+            progressRef.current = THREE.MathUtils.lerp(progressRef.current, 1, currentFastLerp)
+            cubeProgressRef.current = THREE.MathUtils.lerp(cubeProgressRef.current, 1, currentFastLerp)
         }
 
         const prog = progressRef.current
@@ -679,7 +643,23 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                             opacity: panelOpacity,
                             transition: 'opacity 0.5s ease'
                         }}>
-                            <AnimatedTitle />
+                            <ShinyText
+                                text="Choose Your Desktop"
+                                disabled={false}
+                                speed={2}
+                                color="rgba(255, 255, 255, 0.45)"
+                                shineColor="#ffffff"
+                                className="custom-title-class"
+                                style={{
+                                    fontSize: '2.5rem',
+                                    fontWeight: '700',
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '2px',
+                                    fontFamily: "'Segoe UI', sans-serif",
+                                    marginBottom: '20px',
+                                    textShadow: '0 0 15px rgba(255,255,255,0.2)'
+                                }}
+                            />
 
                             <div style={{
                                 display: 'grid',
