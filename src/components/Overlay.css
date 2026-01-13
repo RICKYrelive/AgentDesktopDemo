@@ -1,0 +1,91 @@
+.overlay-container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 100;
+}
+
+#title-wrapper {
+    position: fixed;
+    top: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 28px;
+    font-weight: 300;
+    letter-spacing: 12px;
+    text-transform: uppercase;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 10px 20px;
+    border-radius: 6px;
+    transition: background 2s ease, color 2s ease, text-shadow 2s ease;
+    pointer-events: auto;
+    text-shadow: 0 0 30px rgba(100, 200, 255, 0.5);
+}
+
+#title-wrapper.light-theme {
+    color: rgba(0, 0, 0, 0.85);
+    background: rgba(255, 255, 255, 0.7);
+    text-shadow: none;
+}
+
+.title-text {
+    /* Base style for revealed characters */
+    transition: color 0.3s ease;
+}
+
+.title-encrypted {
+    color: #00FFFF;
+    text-shadow: 0 0 10px #00FFFF;
+}
+
+#status {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    transition: color 0.5s ease;
+}
+
+#status.status-light {
+    color: rgba(0, 0, 0, 0.6);
+}
+
+#instructions {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 12px;
+    text-align: center;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+}
+
+#instructions.instructions-light {
+    color: rgba(0, 0, 0, 0.5);
+}
+
+#instructions:hover {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+#instructions kbd {
+    display: inline-block;
+    padding: 4px 10px;
+    margin: 0 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+    font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+    font-size: 11px;
+}

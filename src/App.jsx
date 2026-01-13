@@ -1,18 +1,16 @@
 import { Suspense, useState, useEffect } from 'react'
 import { Canvas } from '@react-three/fiber'
 import Scene from './components/Scene'
+import Overlay from './components/Overlay'
 
 function App() {
     // 0=头颅, 1=散落, 2=立方体/网格
     const [animationStage, setAnimationStage] = useState(0)
     const [animationComplete, setAnimationComplete] = useState(false)
+    const [themeProgress, setThemeProgress] = useState(0)
 
     const handleAnimationComplete = () => {
         setAnimationComplete(true)
-        const statusEl = document.getElementById('status')
-        const instructionsEl = document.getElementById('instructions')
-        if (statusEl) statusEl.textContent = 'The Matrix'
-        if (instructionsEl) instructionsEl.innerHTML = 'Animation Complete'
     }
 
     // 处理键盘事件
@@ -30,54 +28,32 @@ function App() {
     // 点击头颅触发动画阶段切换
     const handleHeadClick = () => {
         if (animationComplete) return
-
-        setAnimationStage(prev => {
-            const nextStage = prev + 1
-            const statusEl = document.getElementById('status')
-            const instructionsEl = document.getElementById('instructions')
-
-            if (prev === 0) {
-                // 头颅 → 散落
-                if (statusEl) statusEl.textContent = 'The Release'
-                if (instructionsEl) instructionsEl.innerHTML = 'Press <kbd>SPACE</kbd> or Click to continue'
-            } else if (prev === 1) {
-                // 散落 → 网格
-                if (statusEl) statusEl.textContent = 'The Construct'
-                if (instructionsEl) instructionsEl.innerHTML = 'Forming Grid...'
-            }
-
-            return nextStage
-        })
+        setAnimationStage(prev => prev + 1)
     }
 
     const handleThemeProgress = (progress) => {
-        const titleEl = document.getElementById('title')
-        const statusEl = document.getElementById('status')
-        const instructionsEl = document.getElementById('instructions')
-
-        if (progress > 0.5) {
-            // 切换到亮色主题
-            if (titleEl) titleEl.classList.add('light-theme')
-            if (statusEl) {
-                statusEl.style.color = 'rgba(0, 0, 0, 0.6)'
-            }
-            if (instructionsEl) {
-                instructionsEl.style.color = 'rgba(0, 0, 0, 0.5)'
-            }
-        }
+        setThemeProgress(progress)
     }
 
     return (
-        <Canvas camera={{ position: [0, 0, 3.5], fov: 60 }} dpr={[1, 2]}>
-            <Suspense fallback={null}>
-                <Scene
-                    animationStage={animationStage}
-                    onAnimationComplete={handleAnimationComplete}
-                    onThemeProgress={handleThemeProgress}
-                    onHeadClick={handleHeadClick}
-                />
-            </Suspense>
-        </Canvas>
+        <div style={{ width: '100%', height: '100%', position: 'relative' }}>
+            <Canvas camera={{ position: [0, 0, 3.5], fov: 60 }} dpr={[1, 2]}>
+                <Suspense fallback={null}>
+                    <Scene
+                        animationStage={animationStage}
+                        onAnimationComplete={handleAnimationComplete}
+                        onThemeProgress={handleThemeProgress}
+                        onHeadClick={handleHeadClick}
+                    />
+                </Suspense>
+            </Canvas>
+
+            <Overlay
+                animationStage={animationStage}
+                animationComplete={animationComplete}
+                themeProgress={themeProgress}
+            />
+        </div>
     )
 }
 

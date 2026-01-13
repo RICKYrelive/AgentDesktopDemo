@@ -174,7 +174,7 @@ function createCubePositions(count) {
 function createGridPositions(count) {
     const pos = new Float32Array(count * 3)
     const gridSize = Math.ceil(Math.sqrt(count))
-    const totalGridSize = 8  // 网格总尺寸
+    const totalGridSize = 16  // 网格总尺寸 (增大1倍以倍增间距，面积扩大4倍)
     const spacing = totalGridSize / gridSize
     const halfSize = totalGridSize / 2
 
@@ -349,8 +349,8 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             camera.position.y = THREE.MathUtils.lerp(camera.position.y, scrollYRef.current, 0.05)
             camera.lookAt(0, scrollYRef.current, 0)
         } else if (animationStage >= 2) {
-            // 散落 -> 立方体 -> 网格（极大加快前半段速度，节省约1秒）
-            const currentFastLerp = (cubeProgressRef.current < 0.5) ? 0.12 : 0.03
+            // 散落 -> 立方体 -> 网格（缓慢平滑过渡，约1.8秒完成）
+            const currentFastLerp = (cubeProgressRef.current < 0.5) ? 0.06 : 0.03
             progressRef.current = THREE.MathUtils.lerp(progressRef.current, 1, currentFastLerp)
             cubeProgressRef.current = THREE.MathUtils.lerp(cubeProgressRef.current, 1, currentFastLerp)
         }
@@ -407,15 +407,15 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             // 当网格基本形成后（cubeProg > 0.95），记录完成时间
             if (cubeProg > 0.95 && gridCompleteTimeRef.current === null) {
                 gridCompleteTimeRef.current = currentTime
-                console.log('Grid complete! Waiting 3 seconds before fade...')
+                console.log('Grid complete! Waiting 2.5 seconds before fade...')
             }
 
             // 相机从初始位置平滑移动到正对网格的位置（缓慢移动，营造宏伟感）
             // 网格在z=0平面，相机需要后退到z=-8才能看到整个8x8的网格
-            const targetCamZ = -8
+            const targetCamZ = 6.0
             camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 0.005)
             camera.position.y = THREE.MathUtils.lerp(camera.position.y, 0, 0.005)
-            camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetCamZ, 0.005)
+            camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetCamZ, 0.01)
 
             // 强制相机正对网格中心
             camera.lookAt(0, 0, 0)
@@ -426,8 +426,8 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             const timeSinceGridComplete = gridCompleteTimeRef.current ? currentTime - gridCompleteTimeRef.current : 0
             const cameraReady = Math.abs(camera.position.z - targetCamZ) < 0.5
 
-            // 等待3秒后再开始淡出过渡，让用户能看到完整的粒子网格
-            if (cubeProg > 0.95 && cameraReady && timeSinceGridComplete > 3) {
+            // 等待2.5秒后再开始淡出过渡，让用户能看到完整的粒子网格
+            if (cubeProg > 0.95 && cameraReady && timeSinceGridComplete > 2.5) {
                 // 开始淡出过渡
                 finalStageProgressRef.current = THREE.MathUtils.lerp(finalStageProgressRef.current, 1, 0.015)
 
@@ -580,7 +580,7 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                                         for (let j = 0; j < gridSizeY; j++) {
                                             positions[idx * 3] = (i * spacingX) - halfSizeX
                                             positions[idx * 3 + 1] = (j * spacingY) - halfSizeY
-                                            positions[idx * 3 + 2] = 1  // 背景在z=1，比粒子网格(z=0)稍远
+                                            positions[idx * 3 + 2] = -1  // 背景在z=-1，比粒子网格(z=0)稍远
                                             idx++
                                         }
                                     }
@@ -646,8 +646,9 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                             <ShinyText
                                 text="Choose Your Desktop"
                                 disabled={false}
-                                speed={2}
-                                color="rgba(255, 255, 255, 0.45)"
+                                speed={1.5}
+                                delay={1}
+                                color="rgba(255, 255, 255, 0.55)"
                                 shineColor="#ffffff"
                                 className="custom-title-class"
                                 style={{
@@ -657,7 +658,7 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                                     letterSpacing: '2px',
                                     fontFamily: "'Segoe UI', sans-serif",
                                     marginBottom: '20px',
-                                    textShadow: '0 0 15px rgba(255,255,255,0.2)'
+                                    textShadow: '0 0 20px rgba(255,255,255,0.3)'
                                 }}
                             />
 
