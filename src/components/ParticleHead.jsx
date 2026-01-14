@@ -481,13 +481,20 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
         if (animationStage === 0 && dispersionProgressRef.current < 0.3) {
             // Stage 0 with sphere mostly intact: Earth View labels
             const cp = camera.position
+            const meshRotation = meshRef.current.rotation
 
             // 使用 data.agentIds 生成临时标签，尽量复用 MOCK_AGENTS 的信息（如果数量足够）
             for (let i = 0; i < PARTICLE_COUNT && labels.length < MAX_VISIBLE_LABELS; i++) {
                 const idx = i * 3
-                const x = currentPos.current[idx]
-                const y = currentPos.current[idx + 1]
-                const z = currentPos.current[idx + 2]
+                const lx = currentPos.current[idx]
+                const ly = currentPos.current[idx + 1]
+                const lz = currentPos.current[idx + 2]
+
+                // Apply mesh rotation to get world-space position
+                const worldPos = new THREE.Vector3(lx, ly, lz).applyEuler(meshRotation)
+                const x = worldPos.x
+                const y = worldPos.y
+                const z = worldPos.z
 
                 const dist = Math.sqrt((x - cp.x) ** 2 + (y - cp.y) ** 2 + (z - cp.z) ** 2)
 
