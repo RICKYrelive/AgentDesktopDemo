@@ -208,6 +208,7 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
     const [backgroundOpacity, setBackgroundOpacity] = useState(0)
     const [showGridBackground, setShowGridBackground] = useState(false)
     const labelsRef = useRef([])  // 存储标签的ref和lookAt方法
+    const labelsGroupRef = useRef() // Group ref for syncing label rotation with mesh
     const [isHovered, setIsHovered] = useState(false)  // 悬停状态
     const [glowSize, setGlowSize] = useState(0.03)  // 粒子大小，用于光晕效果
 
@@ -524,6 +525,11 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             }
         }
         setVisibleLabels(labels)
+
+        // Sync labels group rotation with mesh rotation
+        if (labelsGroupRef.current && meshRef.current) {
+            labelsGroupRef.current.rotation.copy(meshRef.current.rotation)
+        }
     })
 
     return (
@@ -751,85 +757,87 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
 
 
 
-            {/* Stage 0: Individual Floating Labels */}
-            {
-                visibleLabels.map((label, idx) => {
-                    // 如果在 Stage 1，这里的 visibleLabels 应该是空的（下文 useFrame 逻辑控制）
-                    // 仅在 Stage 0 显示这些独立标签
-                    if (animationStage >= 1) return null
+            {/* Stage 0: Individual Floating Labels - wrapped in rotating group */}
+            <group ref={labelsGroupRef}>
+                {
+                    visibleLabels.map((label, idx) => {
+                        // 如果在 Stage 1，这里的 visibleLabels 应该是空的（下文 useFrame 逻辑控制）
+                        // 仅在 Stage 0 显示这些独立标签
+                        if (animationStage >= 1) return null
 
-                    // 计算折线的中点（偏移位置）
-                    const px = label.position[0]
-                    const py = label.position[1]
-                    const pz = label.position[2]
-                    // 折线中点向外偏移
-                    const midX = px + (px > 0 ? 0.15 : -0.15)
-                    const midY = py + 0.1
-                    const midZ = pz
-                    // 标签位置向外偏移更多
-                    const labelX = midX + (px > 0 ? 0.15 : -0.15)
-                    const labelY = midY + 0.08
-                    const labelZ = midZ
+                        // 计算折线的中点（偏移位置）
+                        const px = label.position[0]
+                        const py = label.position[1]
+                        const pz = label.position[2]
+                        // 折线中点向外偏移
+                        const midX = px + (px > 0 ? 0.15 : -0.15)
+                        const midY = py + 0.1
+                        const midZ = pz
+                        // 标签位置向外偏移更多
+                        const labelX = midX + (px > 0 ? 0.15 : -0.15)
+                        const labelY = midY + 0.08
+                        const labelZ = midZ
 
-                    // 水平延伸的终点 (与标签中心对齐)
-                    const endX = labelX
-                    const endY = labelY
-                    const endZ = labelZ
+                        // 水平延伸的终点 (与标签中心对齐)
+                        const endX = labelX
+                        const endY = labelY
+                        const endZ = labelZ
 
-                    return (
-                        <group key={`${label.id}-${idx}`}>
-                            {/* 仅在阶段 0 显示两段折线 */}
-                            {animationStage === 0 && (
-                                <line>
-                                    <bufferGeometry>
-                                        <bufferAttribute
-                                            attach="attributes-position"
-                                            count={3}
-                                            array={new Float32Array([
-                                                px, py, pz,       // 粒子位置
-                                                midX, midY, midZ, // 拐点（垂直段末端）
-                                                endX, endY, endZ  // 折线末端（水平段末端）
-                                            ])}
-                                            itemSize={3}
-                                        />
-                                    </bufferGeometry>
-                                    <lineBasicMaterial color="#f5ebdc" opacity={0.5} transparent />
-                                </line>
-                            )}
+                        return (
+                            <group key={`${label.id}-${idx}`}>
+                                {/* 仅在阶段 0 显示两段折线 */}
+                                {animationStage === 0 && (
+                                    <line>
+                                        <bufferGeometry>
+                                            <bufferAttribute
+                                                attach="attributes-position"
+                                                count={3}
+                                                array={new Float32Array([
+                                                    px, py, pz,       // 粒子位置
+                                                    midX, midY, midZ, // 拐点（垂直段末端）
+                                                    endX, endY, endZ  // 折线末端（水平段末端）
+                                                ])}
+                                                itemSize={3}
+                                            />
+                                        </bufferGeometry>
+                                        <lineBasicMaterial color="#f5ebdc" opacity={0.5} transparent />
+                                    </line>
+                                )}
 
-                            {/* 标签名片 - 居中对齐 */}
-                            <group position={[labelX, labelY, labelZ]} quaternion={label.quaternion}>
-                                <Html
-                                    center
-                                    distanceFactor={5}
-                                    style={{
-                                        pointerEvents: 'none',
-                                    }}
-                                >
-                                    <div style={{
-                                        background: 'rgba(245, 235, 220, 0.2)',
-                                        padding: '4px 8px',
-                                        borderRadius: '3px',
-                                        fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
-                                        fontWeight: '300',
-                                        fontSize: '11px',
-                                        color: '#fff',
-                                        letterSpacing: '0.5px',
-                                        whiteSpace: 'nowrap',
-                                        textTransform: 'uppercase',
-                                        transform: 'scale(0.8)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                    }}>
-                                        {label.name || label.id}
-                                    </div>
-                                </Html>
+                                {/* 标签名片 - 居中对齐 */}
+                                <group position={[labelX, labelY, labelZ]} quaternion={label.quaternion}>
+                                    <Html
+                                        center
+                                        distanceFactor={5}
+                                        style={{
+                                            pointerEvents: 'none',
+                                        }}
+                                    >
+                                        <div style={{
+                                            background: 'rgba(245, 235, 220, 0.2)',
+                                            padding: '4px 8px',
+                                            borderRadius: '3px',
+                                            fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
+                                            fontWeight: '300',
+                                            fontSize: '11px',
+                                            color: '#fff',
+                                            letterSpacing: '0.5px',
+                                            whiteSpace: 'nowrap',
+                                            textTransform: 'uppercase',
+                                            transform: 'scale(0.8)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                        }}>
+                                            {label.name || label.id}
+                                        </div>
+                                    </Html>
+                                </group>
                             </group>
-                        </group>
-                    )
-                })
-            }
+                        )
+                    })
+                }
+            </group>
         </group>
     )
 }
