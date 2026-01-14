@@ -220,20 +220,19 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
     const isDraggingRef = useRef(false)
     const lastMouseXRef = useRef(0)
     const [hoveredAgentId, setHoveredAgentId] = useState(null)
-    const [panelOpacity, setPanelOpacity] = useState(0)
+    const [panelOpacity, setPanelOpacity] = useState(0.3) // Start semi-transparent
 
-    // Panel Appearance Delay Logic
+    // Scroll-driven dispersion for merged Stage 0/1
+    const dispersionProgressRef = useRef(0) // 0 = sphere, 1 = fully dispersed
+    const targetDispersionRef = useRef(0)
+
+    // Panel opacity is now driven by dispersion progress (0.3 initially, 0.9 when fully dispersed)
     useEffect(() => {
-        let timeout
-        if (animationStage === 1) {
-            // Wait 1 second after explosion before showing panel
-            timeout = setTimeout(() => {
-                setPanelOpacity(1)
-            }, 1000)
-        } else {
+        // In Stage 2+, always show panel fully before it's replaced by grid
+        if (animationStage >= 2) {
             setPanelOpacity(0)
         }
-        return () => clearTimeout(timeout)
+        // Panel opacity in Stage 0 is now handled in useFrame based on dispersionProgressRef
     }, [animationStage])
 
     const data = useMemo(() => {
@@ -264,33 +263,42 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
         }
     }, [data.basePos])
 
-    // Stage 1 Interaction Events
+    // Stage 0/1 Interaction Events (Scroll-driven dispersion)
     useEffect(() => {
         const canvas = gl.domElement
 
         const handleWheel = (e) => {
-            if (animationStage !== 1) return
+            if (animationStage >= 2) return
             e.preventDefault()
-            targetScrollYRef.current += e.deltaY * 0.002
-            targetScrollYRef.current = THREE.MathUtils.clamp(targetScrollYRef.current, -3, 3)
+
+            if (animationStage === 0) {
+                // Stage 0: Scroll controls dispersion (down = disperse, up = reform)
+                targetDispersionRef.current += e.deltaY * 0.002
+                targetDispersionRef.current = THREE.MathUtils.clamp(targetDispersionRef.current, 0, 1)
+            } else if (animationStage === 1) {
+                // Stage 1 (legacy): Scroll controls Y position
+                targetScrollYRef.current += e.deltaY * 0.002
+                targetScrollYRef.current = THREE.MathUtils.clamp(targetScrollYRef.current, -3, 3)
+            }
         }
 
         const handlePointerDown = (e) => {
-            if (animationStage !== 1) return
+            // Allow dragging in Stage 0 when dispersed enough, or always in Stage 1
+            if (animationStage >= 2) return
+            if (animationStage === 0 && dispersionProgressRef.current < 0.3) return
             isDraggingRef.current = true
             lastMouseXRef.current = e.clientX
         }
 
         const handlePointerMove = (e) => {
-            if (!isDraggingRef.current || animationStage !== 1) return
+            if (!isDraggingRef.current || animationStage >= 2) return
+            if (animationStage === 0 && dispersionProgressRef.current < 0.3) return
             const deltaX = e.clientX - lastMouseXRef.current
             lastMouseXRef.current = e.clientX
 
             targetRotationYRef.current += deltaX * 0.005
             targetRotationYRef.current = THREE.MathUtils.clamp(targetRotationYRef.current, -0.3, 0.3)
         }
-
-
 
         const handlePointerUp = () => {
             isDraggingRef.current = false
@@ -322,17 +330,22 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
 
         // 根据animationStage控制进度
         if (animationStage === 0) {
-            // 保持头颅状态
-            progressRef.current = THREE.MathUtils.lerp(progressRef.current, 0, 0.05)
-        } else if (animationStage === 1) {
-            // 头颅 -> 散落
-            progressRef.current = THREE.MathUtils.lerp(progressRef.current, 1, 0.02)
+            // Stage 0: Scroll-driven dispersion
+            // Smoothly interpolate dispersion progress
+            dispersionProgressRef.current = THREE.MathUtils.lerp(
+                dispersionProgressRef.current,
+                targetDispersionRef.current,
+                0.05
+            )
 
-            // Interaction Logic for Stage 1
-            // Smooth scroll
-            scrollYRef.current = THREE.MathUtils.lerp(scrollYRef.current, targetScrollYRef.current, 0.1)
+            // Use dispersion progress for particle positions
+            progressRef.current = dispersionProgressRef.current
 
-            // Smooth rotation
+            // Update panel opacity based on dispersion (50% at 0%, 100% at 100%)
+            const newPanelOpacity = 0.5 + dispersionProgressRef.current * 0.5
+            setPanelOpacity(newPanelOpacity)
+
+            // Smooth rotation for panel
             if (!isDraggingRef.current) {
                 targetRotationYRef.current = THREE.MathUtils.lerp(targetRotationYRef.current, 0, 0.02)
             }
@@ -341,13 +354,12 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                 panelGroupRef.current.rotation.y = rotationYRef.current
             }
 
-            // Camera positioning (Zoom out and follow scroll)
-            // Target Z around 9.5 to see gaps on sides (was 11)
-            const targetZ = 9.5
+            // Camera: Zoom out as dispersion increases (3.5 -> 9.5)
+            const targetZ = 3.5 + dispersionProgressRef.current * 6.0
             camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 0.05)
             camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, 0.05)
-            camera.position.y = THREE.MathUtils.lerp(camera.position.y, scrollYRef.current, 0.05)
-            camera.lookAt(0, scrollYRef.current, 0)
+            camera.position.y = THREE.MathUtils.lerp(camera.position.y, 0, 0.05)
+            camera.lookAt(0, 0, 0)
         } else if (animationStage >= 2) {
             // 散落 -> 立方体 -> 网格（缓慢平滑过渡，约1.8秒完成）
             const currentFastLerp = (cubeProgressRef.current < 0.5) ? 0.06 : 0.03
@@ -463,11 +475,11 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             meshRef.current.rotation.z += dt * 1
         }
 
-        // 计算可见标签
+        // 计算可见标签 (hide when panel is visible, i.e., dispersion > 30%)
         const labels = []
 
-        if (animationStage < 2) {
-            // Stage 0: Earth View
+        if (animationStage === 0 && dispersionProgressRef.current < 0.3) {
+            // Stage 0 with sphere mostly intact: Earth View labels
             const cp = camera.position
 
             // 使用 data.agentIds 生成临时标签，尽量复用 MOCK_AGENTS 的信息（如果数量足够）
@@ -616,33 +628,44 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                 </group>
             )}
 
-            {/* Stage 1: Unified Grid Panel */}
-            {animationStage === 1 && (
-                <group position={[0, 0, 0]} ref={panelGroupRef}>
+            {/* Stage 0/1: Unified Grid Panel (visible in Stage 0 with scroll-driven opacity) */}
+            {animationStage < 2 && (
+                <group position={[0, animationStage === 0 ? -4 + dispersionProgressRef.current * 4 : 0, 0]} ref={panelGroupRef}>
                     <Html
                         center
                         transform
-                        distanceFactor={4}
+                        distanceFactor={animationStage === 0
+                            ? 4 * (3.5 + dispersionProgressRef.current * 6.0) / 9.5
+                            : 4}
+                        zIndexRange={[100, 0]}
                         style={{
                             width: '85vw',
                             maxWidth: '1200px', // Optional: limit max width on huge screens
                             pointerEvents: 'auto', // Enable pointer events for card interaction
                         }}
                     >
-                        <div style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: '20px',
-                            background: 'rgba(10, 10, 15, 0.6)',
-                            padding: '32px',
-                            borderRadius: '16px',
-                            backdropFilter: 'blur(8px)',
-                            border: '1px solid rgba(255, 255, 255, 0.1)',
-                            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
-                            opacity: panelOpacity,
-                            transition: 'opacity 0.5s ease'
-                        }}>
+                        <div
+                            onWheel={(e) => {
+                                // Pass wheel events through to control dispersion
+                                if (animationStage === 0) {
+                                    targetDispersionRef.current += e.deltaY * 0.002
+                                    targetDispersionRef.current = THREE.MathUtils.clamp(targetDispersionRef.current, 0, 1)
+                                }
+                            }}
+                            style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                gap: '20px',
+                                background: 'rgba(10, 10, 15, 0.6)',
+                                padding: '32px',
+                                borderRadius: '16px',
+                                backdropFilter: 'blur(8px)',
+                                border: '1px solid rgba(255, 255, 255, 0.1)',
+                                boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
+                                opacity: panelOpacity,
+                                transition: 'opacity 0.5s ease'
+                            }}>
                             <ShinyText
                                 text="Choose Your Desktop"
                                 disabled={false}

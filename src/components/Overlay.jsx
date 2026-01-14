@@ -5,12 +5,9 @@ import './Overlay.css';
 const Overlay = ({ animationStage, animationComplete, themeProgress }) => {
     // Current status and instructions based on animationStage
     let statusText = 'The Construct';
-    let instructionsText = 'Click the Earth or press <kbd>SPACE</kbd> to explore';
+    let instructionsText = 'Scroll to explore · Click or press <kbd>SPACE</kbd> to continue';
 
-    if (animationStage === 1) {
-        statusText = 'The Release';
-        instructionsText = 'Press <kbd>SPACE</kbd> or Click to continue';
-    } else if (animationStage >= 2) {
+    if (animationStage >= 2) {
         if (animationComplete) {
             statusText = 'The Matrix';
             instructionsText = 'Animation Complete';

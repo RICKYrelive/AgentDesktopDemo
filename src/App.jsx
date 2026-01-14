@@ -25,10 +25,11 @@ function App() {
         return () => window.removeEventListener('keydown', handleKeyDown)
     }, [animationComplete]) // 依赖 animationComplete 确保完成后不再触发
 
-    // 点击头颅触发动画阶段切换
+    // 点击头颅触发动画阶段切换 (Stage 0 -> Stage 2, skipping legacy Stage 1)
     const handleHeadClick = () => {
         if (animationComplete) return
-        setAnimationStage(prev => prev + 1)
+        // Skip Stage 1: go directly from 0 to 2
+        setAnimationStage(prev => prev === 0 ? 2 : prev + 1)
     }
 
     const handleThemeProgress = (progress) => {
