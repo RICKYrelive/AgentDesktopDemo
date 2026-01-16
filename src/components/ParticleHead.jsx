@@ -193,7 +193,7 @@ function createGridPositions(count) {
 
 import ShinyText from './ShinyText'
 
-export default function ParticleHead({ animationStage, onAnimationComplete, onThemeProgress, onHeadClick }) {
+export default function ParticleHead({ animationStage, onAnimationComplete, onThemeProgress, onHeadClick, onDispersionProgress }) {
     const meshRef = useRef()
     const hitboxRef = useRef()  // 隐形球体用于点击检测
     const progressRef = useRef(0)  // 0=head, 1=scattered
@@ -346,6 +346,11 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             const newPanelOpacity = 0.5 + dispersionProgressRef.current * 0.5
             setPanelOpacity(newPanelOpacity)
 
+            // Report dispersion progress to parent
+            if (onDispersionProgress) {
+                onDispersionProgress(dispersionProgressRef.current)
+            }
+
             // Smooth rotation for panel
             if (!isDraggingRef.current) {
                 targetRotationYRef.current = THREE.MathUtils.lerp(targetRotationYRef.current, 0, 0.02)
@@ -484,24 +489,27 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
             const cp = camera.position
             const meshRotation = meshRef.current.rotation
 
-            // 使用 data.agentIds 生成临时标签，尽量复用 MOCK_AGENTS 的信息（如果数量足够）
-            for (let i = 0; i < PARTICLE_COUNT && labels.length < MAX_VISIBLE_LABELS; i++) {
+            // Stabilize selection: Always check the same first set of particles
+            // We only show labels for these particles if they are on the front side
+            for (let i = 0; i < MOCK_AGENTS.length; i++) {
                 const idx = i * 3
                 const lx = currentPos.current[idx]
                 const ly = currentPos.current[idx + 1]
                 const lz = currentPos.current[idx + 2]
 
-                // Apply mesh rotation to get world-space position
-                const worldPos = new THREE.Vector3(lx, ly, lz).applyEuler(meshRotation)
-                const x = worldPos.x
-                const y = worldPos.y
-                const z = worldPos.z
+                // For distance and visibility calculation, use world-space position
+                const localPos = new THREE.Vector3(lx, ly, lz)
+                const worldPos = localPos.clone().applyEuler(meshRotation)
+                const dist = worldPos.distanceTo(cp)
 
-                const dist = Math.sqrt((x - cp.x) ** 2 + (y - cp.y) ** 2 + (z - cp.z) ** 2)
+                // Dot product check for visibility (must be on front side of sphere)
+                const normal = localPos.clone().normalize().applyEuler(meshRotation)
+                const camDir = new THREE.Vector3().subVectors(cp, new THREE.Vector3(0, 0, 0)).normalize()
+                const dot = normal.dot(camDir)
 
-                if (dist < LABEL_DISTANCE && dist > 0.5) {
-                    // 计算文字应该朝向的角度
-                    const labelPos = new THREE.Vector3(x, y - 0.12, z)
+                // Only show if it's on the front side (dot > 0) and within distance
+                if (dot > 0.15 && dist < LABEL_DISTANCE && dist > 0.5) {
+                    const labelPos = localPos.clone()
                     const quaternion = new THREE.Quaternion()
                     const dummy = new THREE.Object3D()
                     dummy.position.copy(labelPos)
@@ -509,15 +517,12 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                     dummy.updateMatrix()
                     dummy.getWorldQuaternion(quaternion)
 
-                    // 尝试从 Mock Agents 中获取名字，如果索引匹配
-                    // 为了演示效果，可以在这里随机取 Mock Agents 的名字，或者就用 ID
-                    // 这里简单处理：如果有对应索引的 Mock Agent，显示它的名字
-                    const mockAgent = MOCK_AGENTS[i % MOCK_AGENTS.length]
+                    const mockAgent = MOCK_AGENTS[i]
 
                     labels.push({
                         id: data.agentIds[i],
-                        name: mockAgent ? mockAgent.name : data.agentIds[i], // 在 Stage 0 显示名字
-                        position: [x, y - 0.12, z],
+                        name: mockAgent ? mockAgent.name : data.agentIds[i],
+                        position: [lx, ly, lz], // Use exact particle position
                         quaternion: [quaternion.x, quaternion.y, quaternion.z, quaternion.w],
                         visible: true
                     })
@@ -709,6 +714,10 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                                         key={agent.id}
                                         onPointerEnter={() => setHoveredAgentId(agent.id)}
                                         onPointerLeave={() => setHoveredAgentId(null)}
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            if (onHeadClick) onHeadClick(agent.name)
+                                        }}
                                         style={{
                                             background: 'rgba(30, 30, 35, 0.8)',
                                             padding: '16px',
@@ -769,14 +778,20 @@ export default function ParticleHead({ animationStage, onAnimationComplete, onTh
                         const px = label.position[0]
                         const py = label.position[1]
                         const pz = label.position[2]
-                        // 折线中点向外偏移
-                        const midX = px + (px > 0 ? 0.15 : -0.15)
-                        const midY = py + 0.1
-                        const midZ = pz
-                        // 标签位置向外偏移更多
-                        const labelX = midX + (px > 0 ? 0.15 : -0.15)
+
+                        // 使用径向向量来控制折线方向，避免跨越 X=0 时跳变
+                        const dir = new THREE.Vector3(px, py, pz).normalize()
+                        const lateralDir = new THREE.Vector3(dir.x, 0, dir.z).normalize()
+
+                        // 第一段：沿径向向外和向上偏移
+                        const midX = px + dir.x * 0.15
+                        const midY = py + dir.y * 0.15 + 0.1
+                        const midZ = pz + dir.z * 0.15
+
+                        // 第二段：继续沿径向水平延伸
+                        const labelX = midX + lateralDir.x * 0.2
                         const labelY = midY + 0.08
-                        const labelZ = midZ
+                        const labelZ = midZ + lateralDir.z * 0.2
 
                         // 水平延伸的终点 (与标签中心对齐)
                         const endX = labelX

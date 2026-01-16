@@ -79,6 +79,37 @@
     color: rgba(255, 255, 255, 0.8);
 }
 
+/* Scroll Indicator Arrow */
+.scroll-indicator {
+    position: fixed;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.6);
+    animation: gentle-bounce 2.5s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.scroll-indicator svg {
+    width: 40px;
+    height: 40px;
+    stroke-width: 1.2;
+}
+
+@keyframes gentle-bounce {
+
+    0%,
+    100% {
+        transform: translateX(-50%) translateY(0);
+        opacity: 0.5;
+    }
+
+    50% {
+        transform: translateX(-50%) translateY(12px);
+        opacity: 0.95;
+    }
+}
+
 #instructions kbd {
     display: inline-block;
     padding: 4px 10px;
@@ -88,4 +119,151 @@
     border-radius: 4px;
     font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
     font-size: 11px;
+}
+
+/* ChatBox Styles */
+.chatbox-outer {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 33vw;
+    min-width: 400px;
+    background: rgba(15, 15, 20, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 12px 16px;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    animation: fadeIn 0.8s ease-out forwards;
+    z-index: 1000;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translate(-50%, 20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+}
+
+.chatbox-header {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: rgba(255, 255, 255, 0.4);
+    font-weight: 600;
+    padding-left: 4px;
+}
+
+.chatbox-content {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.chatbox-attach {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.5);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    transition: color 0.2s ease;
+}
+
+.chatbox-attach:hover {
+    color: #00FFFF;
+}
+
+.chatbox-input {
+    flex: 1;
+}
+
+.chatbox-input input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+}
+
+.chatbox-input input::placeholder {
+    color: rgba(255, 255, 255, 0.2);
+}
+
+.chatbox-send {
+    background: rgba(255, 255, 255, 1);
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s ease;
+}
+
+.chatbox-send:hover {
+    background: #00FFFF;
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.4);
+}
+
+/* Breathing Light Effect (Purple Glow Backdrop) */
+.breathing-light {
+    position: absolute;
+    top: -10px;
+    left: -10px;
+    right: -10px;
+    bottom: -10px;
+    background: radial-gradient(circle, rgba(75, 0, 130, 0.75) 0%, rgba(75, 0, 130, 0) 75%);
+    border-radius: 20px;
+    opacity: 0;
+    filter: blur(18px);
+    transition: opacity 0.5s ease;
+    pointer-events: none;
+    z-index: -1;
+}
+
+.breathing-light.active {
+    opacity: 1;
+    animation: breathing-glow 1.2s ease-in-out infinite;
+}
+
+@keyframes breathing-glow {
+
+    0%,
+    100% {
+        opacity: 0.45;
+        transform: scale(0.97);
+        filter: blur(14px);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.08);
+        filter: blur(28px);
+    }
+}
+
+.chatbox-outer.breathing {
+    border-color: rgba(138, 43, 226, 0.65);
+    box-shadow: 0 0 35px rgba(75, 0, 130, 0.4), 0 8px 32px rgba(0, 0, 0, 0.4);
 }

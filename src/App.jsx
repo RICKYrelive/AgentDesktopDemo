@@ -8,32 +8,27 @@ function App() {
     const [animationStage, setAnimationStage] = useState(0)
     const [animationComplete, setAnimationComplete] = useState(false)
     const [themeProgress, setThemeProgress] = useState(0)
+    const [selectedAgent, setSelectedAgent] = useState('')
+    const [dispersionProgress, setDispersionProgress] = useState(0)
 
     const handleAnimationComplete = () => {
         setAnimationComplete(true)
     }
 
-    // 处理键盘事件
-    useEffect(() => {
-        const handleKeyDown = (e) => {
-            if (e.code === 'Space') {
-                e.preventDefault()
-                handleHeadClick()
-            }
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [animationComplete]) // 依赖 animationComplete 确保完成后不再触发
-
-    // 点击头颅触发动画阶段切换 (Stage 0 -> Stage 2, skipping legacy Stage 1)
-    const handleHeadClick = () => {
+    // 点击名片触发动画阶段切换
+    const handleAgentSelect = (agentName) => {
         if (animationComplete) return
+        setSelectedAgent(agentName)
         // Skip Stage 1: go directly from 0 to 2
         setAnimationStage(prev => prev === 0 ? 2 : prev + 1)
     }
 
     const handleThemeProgress = (progress) => {
         setThemeProgress(progress)
+    }
+
+    const handleDispersionProgress = (progress) => {
+        setDispersionProgress(progress)
     }
 
     return (
@@ -44,7 +39,8 @@ function App() {
                         animationStage={animationStage}
                         onAnimationComplete={handleAnimationComplete}
                         onThemeProgress={handleThemeProgress}
-                        onHeadClick={handleHeadClick}
+                        onHeadClick={handleAgentSelect}
+                        onDispersionProgress={handleDispersionProgress}
                     />
                 </Suspense>
             </Canvas>
@@ -53,6 +49,8 @@ function App() {
                 animationStage={animationStage}
                 animationComplete={animationComplete}
                 themeProgress={themeProgress}
+                selectedAgent={selectedAgent}
+                dispersionProgress={dispersionProgress}
             />
         </div>
     )
